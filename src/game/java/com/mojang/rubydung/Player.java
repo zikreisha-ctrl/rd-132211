@@ -61,9 +61,6 @@ public class Player {
 		this.zo = this.z;
 		float xa = 0.0F;
 		float ya = 0.0F;
-		if(Keyboard.isKeyDown(Keyboard.KEY_R)) {
-			this.resetPos();
-		}
 		if(Keyboard.isKeyDown(Keyboard.KEY_UP) || Keyboard.isKeyDown(Keyboard.KEY_W)) {
 			--ya;
 		}

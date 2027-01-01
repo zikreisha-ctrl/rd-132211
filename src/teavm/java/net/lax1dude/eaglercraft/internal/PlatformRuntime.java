@@ -250,7 +250,7 @@ public class PlatformRuntime {
 		style.setProperty("height", "100%");
 		style.setProperty("z-index", "1");
 		style.setProperty("image-rendering", "pixelated");
-		style.setProperty("touch-action", "pan-x pan-y");
+		style.setProperty("touch-action", "none");
 		style.setProperty("-webkit-touch-callout", "none");
 		style.setProperty("-webkit-tap-highlight-color", "rgba(255, 255, 255, 0)");
 

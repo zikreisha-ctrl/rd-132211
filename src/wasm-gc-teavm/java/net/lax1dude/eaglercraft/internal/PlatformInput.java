@@ -176,10 +176,10 @@ public class PlatformInput {
 		int getPosY();
 
 		@JSProperty
-		int getMovementX();
+		float getMovementX();
 
 		@JSProperty
-		int getMovementY();
+		float getMovementY();
 
 		@JSProperty
 		int getButton();
@@ -301,10 +301,8 @@ public class PlatformInput {
 						break;
 					}
 					case EVENT_MOUSE_MOVE: {
-						if(isMouseGrabbed()) {
-							mouseDX += obj.getMovementX();
-							mouseDY -= obj.getMovementY();
-						}
+						mouseDX += obj.getMovementX();
+						mouseDY -= obj.getMovementY();
 						mouseX = posX;
 						mouseY = posY;
 						mouseEvents.add(new VMouseEvent(posX, posY, -1, 0.0f, EVENT_MOUSE_MOVE));
@@ -739,13 +737,13 @@ public class PlatformInput {
 
 	public static int mouseGetDX() {
 		int ret = (int)mouseDX;
-		mouseDX = 0.0f;
+		mouseDX -= ret;
 		return ret;
 	}
 
 	public static int mouseGetDY() {
 		int ret = (int)mouseDY;
-		mouseDY = 0.0f;
+		mouseDY -= ret;
 		return ret;
 	}
 

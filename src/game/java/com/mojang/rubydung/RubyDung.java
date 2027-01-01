@@ -55,7 +55,6 @@ public class RubyDung implements Runnable {
 		this.level = new Level(256, 256, 64);
 		this.levelRenderer = new LevelRenderer(this.level);
 		this.player = new Player(this.level);
-		Mouse.setGrabbed(true);
 	}
 	
     private void setupProjection(int width, int height) {
@@ -218,10 +217,6 @@ public class RubyDung implements Runnable {
 		this.pick(a);
 
 		while(Mouse.next()) {
-			if (Mouse.getEventButtonState()) {
-				Mouse.setGrabbed(true);
-			}
-
 			if(Mouse.getEventButton() == 1 && Mouse.getEventButtonState() && this.hitResult != null) {
 				this.level.setTile(this.hitResult.x, this.hitResult.y, this.hitResult.z, 0);
 			}
@@ -259,7 +254,9 @@ public class RubyDung implements Runnable {
 		}
 
 		while(Keyboard.next()) {
-			Mouse.setGrabbed(true);
+			if(Keyboard.getEventKey() == Keyboard.KEY_R && Keyboard.getEventKeyState()) {
+				this.player.resetPos();
+			}
 			if(Keyboard.getEventKey() == Keyboard.KEY_RETURN && Keyboard.getEventKeyState()) {
 				this.level.save();
 			}

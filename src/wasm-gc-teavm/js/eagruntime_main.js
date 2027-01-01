@@ -220,35 +220,20 @@ async function initializeContext() {
 		}
 	};
 	
-	if(isLikelyMobileBrowser || !navigator.userActivation || !navigator.userActivation.hasBeenActive) {
-		const pressAnyKeyImage = /** @type {HTMLElement} */ (document.createElement("div"));
-		pressAnyKeyImage.classList.add("_eaglercraftX_press_any_key_image");
-		pressAnyKeyImage.style.position = "absolute";
-		pressAnyKeyImage.style.top = "0px";
-		pressAnyKeyImage.style.left = "0px";
-		pressAnyKeyImage.style.right = "0px";
-		pressAnyKeyImage.style.bottom = "0px";
-		pressAnyKeyImage.style.width = "100%";
-		pressAnyKeyImage.style.height = "100%";
-		pressAnyKeyImage.style.zIndex = "3";
-		pressAnyKeyImage.style.touchAction = "pan-x pan-y";
-		pressAnyKeyImage.style.background = "center / contain no-repeat url(\"" + pressAnyKeyURL + "\"), left / 1000000% 100% no-repeat url(\"" + pressAnyKeyURL + "\") white";
-		pressAnyKeyImage.style.setProperty("image-rendering", "pixelated");
-		parentElement.appendChild(pressAnyKeyImage);
-	
+	if(!navigator.userActivation || !navigator.userActivation.hasBeenActive) {
 		await new Promise(function(resolve, reject) {
 			var resolved = false;
-			var mobilePressAnyKeyScreen;
-			var createAudioContextHandler = function() {
+			var mobilePressAnyKeyScreen = /** @type {HTMLElement} */ (document.createElement("div"));
+			mobilePressAnyKeyScreen.classList.add("_eaglercraftX_mobile_press_any_key");
+			mobilePressAnyKeyScreen.setAttribute("style", "position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(12,14,18,0.88);color:#fff;font-family:monospace,sans-serif;text-align:center;user-select:none;-webkit-user-select:none;touch-action:none;z-index:30;");
+			mobilePressAnyKeyScreen.innerHTML = "<h2 style=\"margin:0 0 12px 0;font-size:28px;letter-spacing:1px;\">rd-132211</h2>"
+					+ "<p style=\"margin:0 0 24px 0;font-size:15px;opacity:0.85;max-width:320px;\">Touch Controls: Drag screen to look, D-Pad to move, Jump / Break / Place on right</p>"
+					+ "<button style=\"padding:14px 32px;font:bold 22px monospace,sans-serif;color:#fff;background:#2f8f46;border:2px solid #8ef0a4;border-radius:12px;cursor:pointer;\" class=\"_eaglercraftX_mobile_launch_client\">Tap to Play</button>";
+			var createAudioContextHandler = function(/** Event */ evt) {
+				if(evt) evt.preventDefault();
 				if(!resolved) {
 					resolved = true;
-					if(isLikelyMobileBrowser) {
-						parentElement.removeChild(mobilePressAnyKeyScreen);
-					}else {
-						window.removeEventListener("keydown", /** @type {function(Event)} */ (createAudioContextHandler));
-						parentElement.removeEventListener("mousedown", /** @type {function(Event)} */ (createAudioContextHandler));
-						parentElement.removeEventListener("touchstart", /** @type {function(Event)} */ (createAudioContextHandler));
-					}
+					parentElement.removeChild(mobilePressAnyKeyScreen);
 					try {
 						createAudioContext();
 					}catch(ex) {
@@ -258,25 +243,11 @@ async function initializeContext() {
 					resolve();
 				}
 			};
-			if(isLikelyMobileBrowser) {
-				mobilePressAnyKeyScreen = /** @type {HTMLElement} */ (document.createElement("div"));
-				mobilePressAnyKeyScreen.classList.add("_eaglercraftX_mobile_press_any_key");
-				mobilePressAnyKeyScreen.setAttribute("style", "position:absolute;background-color:white;font-family:sans-serif;top:10%;left:10%;right:10%;bottom:10%;border:5px double black;padding:calc(5px + 7vh) 15px;text-align:center;font-size:20px;user-select:none;z-index:10;");
-				mobilePressAnyKeyScreen.innerHTML = "<h3 style=\"margin-block-start:0px;margin-block-end:0px;margin:20px 5px;\">Mobile Browser Detected</h3>"
-						+ "<p style=\"margin-block-start:0px;margin-block-end:0px;margin:20px 5px;\">Warning: EaglercraftX WASM-GC requires a lot of memory and may not be stable on most mobile devices!</p>"
-						+ "<p style=\"margin-block-start:0px;margin-block-end:0px;margin:20px 2px;\"><button style=\"font: 24px sans-serif;font-weight:bold;\" class=\"_eaglercraftX_mobile_launch_client\">Launch EaglercraftX</button></p>"
-						/*+ (allowBootMenu ? "<p style=\"margin-block-start:0px;margin-block-end:0px;margin:20px 2px;\"><button style=\"font: 24px sans-serif;\" class=\"_eaglercraftX_mobile_enter_boot_menu\">Enter Boot Menu</button></p>" : "")*/
-						+ "<p style=\"margin-block-start:0px;margin-block-end:0px;margin:25px 5px;\">(Tablets and phones with large screens work best)</p>";
-				mobilePressAnyKeyScreen.querySelector("._eaglercraftX_mobile_launch_client").addEventListener("click", /** @type {function(Event)} */ (createAudioContextHandler));
-				parentElement.appendChild(mobilePressAnyKeyScreen);
-			}else {
-				window.addEventListener("keydown", /** @type {function(Event)} */ (createAudioContextHandler));
-				parentElement.addEventListener("mousedown", /** @type {function(Event)} */ (createAudioContextHandler));
-				parentElement.addEventListener("touchstart", /** @type {function(Event)} */ (createAudioContextHandler));
-			}
+			var launchBtn = mobilePressAnyKeyScreen.querySelector("._eaglercraftX_mobile_launch_client");
+			launchBtn.addEventListener("click", /** @type {function(Event)} */ (createAudioContextHandler));
+			launchBtn.addEventListener("touchend", /** @type {function(Event)} */ (createAudioContextHandler));
+			parentElement.appendChild(mobilePressAnyKeyScreen);
 		});
-		
-		parentElement.removeChild(pressAnyKeyImage);
 	}else {
 		createAudioContext();
 	}
@@ -294,7 +265,7 @@ async function initializeContext() {
 	canvasElement.style.width = "100%";
 	canvasElement.style.height = "100%";
 	canvasElement.style.zIndex = "1";
-	canvasElement.style.touchAction = "pan-x pan-y";
+	canvasElement.style.touchAction = "none";
 	canvasElement.style.setProperty("-webkit-touch-callout", "none");
 	canvasElement.style.setProperty("-webkit-tap-highlight-color", "rgba(255, 255, 255, 0)");
 	canvasElement.style.setProperty("image-rendering", "pixelated");
