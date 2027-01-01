@@ -79,6 +79,7 @@ eaglercraftBuild {
 				"$srcFolder/platformAssets.js",
 				"$srcFolder/platformAudio.js",
 				"$srcFolder/platformFilesystem.js",
+				"$srcFolder/mobileControls.js",
 				"$srcFolder/platformInput.js",
 				"$srcFolder/platformNetworking.js",
 				"$srcFolder/platformOpenGL.js",

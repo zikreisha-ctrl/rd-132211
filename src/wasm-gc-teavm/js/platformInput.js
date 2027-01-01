@@ -227,44 +227,6 @@ async function initPlatformInput(inputImports) {
 		evt.stopPropagation();
 	});
 
-	canvasElement.addEventListener("mousedown", /** @type {function(Event)} */ (currentEventListeners.mousedown = function(/** MouseEvent */ evt) {
-		evt.preventDefault();
-		evt.stopPropagation();
-		if(pointerLockSupported && pointerLockFlag && document.pointerLockElement !== canvasElement) {
-			mouseSetGrabbed(1);
-			return;
-		}
-		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_MOUSE, {
-			"eventType": EVENT_MOUSE_DOWN,
-			"posX": evt.offsetX,
-			"posY": evt.offsetY,
-			"button": evt.button
-		});
-	}));
-
-	canvasElement.addEventListener("mouseup", /** @type {function(Event)} */ (currentEventListeners.mouseup = function(/** MouseEvent */ evt) {
-		evt.preventDefault();
-		evt.stopPropagation();
-		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_MOUSE, {
-			"eventType": EVENT_MOUSE_UP,
-			"posX": evt.offsetX,
-			"posY": evt.offsetY,
-			"button": evt.button
-		});
-	}));
-
-	canvasElement.addEventListener("mousemove", /** @type {function(Event)} */ (currentEventListeners.mousemove = function(/** MouseEvent */ evt) {
-		evt.preventDefault();
-		evt.stopPropagation();
-		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_MOUSE, {
-			"eventType": EVENT_MOUSE_MOVE,
-			"posX": evt.offsetX,
-			"posY": evt.offsetY,
-			"movementX": evt.movementX,
-			"movementY": evt.movementY
-		});
-	}));
-
 	canvasElement.addEventListener("mouseenter", currentEventListeners.mouseenter = function(/** Event */ evt) {
 		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_MOUSE_ENTER, null);
 	});
@@ -272,76 +234,6 @@ async function initPlatformInput(inputImports) {
 	canvasElement.addEventListener("mouseleave", currentEventListeners.mouseleave = function(/** Event */ evt) {
 		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_MOUSE_EXIT, null);
 	});
-
-	/**
-	 * @param {TouchList} lstIn
-	 * @return {Array}
-	 */
-	function createTouchList(lstIn) {
-		const len = lstIn.length;
-		const ret = new Array(len);
-		for(var i = 0; i < len; ++i) {
-			const itm = lstIn.item(i);
-			ret[i] = {
-				"pointX": itm.pageX - touchOffsetX,
-				"pointY": itm.pageY - touchOffsetY,
-				"radius": (itm.radiusX + itm.radiusY) * 0.5,
-				"force": itm.force,
-				"pointUID": itm.identifier
-			};
-		}
-		return ret;
-	}
-
-	canvasElement.addEventListener("touchstart", /** @type {function(Event)} */ (currentEventListeners.touchstart = function(/** TouchEvent */ evt) {
-		evt.preventDefault();
-		evt.stopPropagation();
-		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_TOUCH, {
-			"eventType": EVENT_TOUCH_START,
-			"changedTouches": createTouchList(evt.changedTouches),
-			"targetTouches": createTouchList(evt.targetTouches)
-		});
-		touchCloseDeviceKeyboard();
-	}));
-
-	canvasElement.addEventListener("touchend", /** @type {function(Event)} */ (currentEventListeners.touchend = function(/** TouchEvent */ evt) {
-		evt.preventDefault();
-		evt.stopPropagation();
-		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_TOUCH, {
-			"eventType": EVENT_TOUCH_END,
-			"changedTouches": createTouchList(evt.changedTouches),
-			"targetTouches": createTouchList(evt.targetTouches)
-		});
-	}));
-
-	canvasElement.addEventListener("touchmove", /** @type {function(Event)} */ (currentEventListeners.touchmove = function(/** TouchEvent */ evt) {
-		evt.preventDefault();
-		evt.stopPropagation();
-		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_TOUCH, {
-			"eventType": EVENT_TOUCH_MOVE,
-			"changedTouches": createTouchList(evt.changedTouches),
-			"targetTouches": createTouchList(evt.targetTouches)
-		});
-	}));
-
-	canvasElement.addEventListener("touchcancel", /** @type {function(Event)} */ (currentEventListeners.touchcancel = function(/** TouchEvent */ evt) {
-		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_TOUCH, {
-			"eventType": EVENT_TOUCH_END,
-			"changedTouches": createTouchList(evt.changedTouches),
-			"targetTouches": createTouchList(evt.targetTouches)
-		});
-	}));
-
-	canvasElement.addEventListener("wheel", /** @type {function(Event)} */ (currentEventListeners.wheel = function(/** WheelEvent */ evt) {
-		evt.preventDefault();
-		evt.stopPropagation();
-		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_MOUSE, {
-			"eventType": EVENT_MOUSE_WHEEL,
-			"posX": evt.offsetX,
-			"posY": evt.offsetY,
-			"wheel": evt.deltaY
-		});
-	}));
 
 	window.addEventListener("blur", currentEventListeners.blur = function(/** Event */ evt) {
 		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_BLUR, null);
@@ -355,41 +247,6 @@ async function initPlatformInput(inputImports) {
 		if (handleVisibilityChange)
 			handleVisibilityChange();
 	});
-
-	/**
-	 * @param {number} evtType
-	 * @param {KeyboardEvent} evt
-	 * @return {Object}
-	 */
-	function createKeyEvent(evtType, evt) {
-		return {
-			"eventType": evtType,
-			"keyCode": (evt.code || null),
-			"keyName": (evt.key || null),
-			"legacyCode": (typeof evt.which === "number") ? evt.which : ((typeof evt.keyCode === "number") ? evt.keyCode : 0),
-			"location": evt.location,
-			"mods": ((evt.ctrlKey ? EVENT_KEY_MOD_CONTROL : 0)
-				| (evt.shiftKey ? EVENT_KEY_MOD_SHIFT : 0)
-				| (evt.metaKey ? EVENT_KEY_MOD_ALT : 0))
-		};
-	}
-
-	window.addEventListener("keydown", /** @type {function(Event)} */ (currentEventListeners.keydown = function(/** KeyboardEvent */ evt) {
-		evt.preventDefault();
-		evt.stopPropagation();
-		if(evt.key === "F11" && !evt.repeat) {
-			toggleFullscreenImpl();
-			return;
-		}
-		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_KEYBOARD, createKeyEvent(evt.repeat ? EVENT_KEY_REPEAT : EVENT_KEY_DOWN, evt));
-		if(evt.timeStamp && evt.key !== "Unidentified") lastTouchKeyboardEvtA = evt.timeStamp;
-	}));
-
-	window.addEventListener("keyup", /** @type {function(Event)} */ (currentEventListeners.keyup = function(/** KeyboardEvent */ evt) {
-		evt.preventDefault();
-		evt.stopPropagation();
-		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_KEYBOARD, createKeyEvent(EVENT_KEY_UP, evt));
-	}));
 
 	touchKeyboardOpenZone.addEventListener("touchstart", /** @type {function(Event)} */ (currentEventListeners.touchKeyboardOpenZone_touchstart = function(/** TouchEvent */ evt) {
 		evt.preventDefault();
@@ -407,27 +264,7 @@ async function initPlatformInput(inputImports) {
 		evt.stopPropagation();
 	}));
 
-	pointerLockSupported = (typeof document.exitPointerLock === "function");
-
-	if(pointerLockSupported) {
-		document.addEventListener("pointerlockchange", /** @type {function(Event)} */ (currentEventListeners.pointerlock = function(evt) {
-			window.setTimeout(function() {
-				const grab = (document.pointerLockElement === canvasElement);
-				if(!grab) {
-					if(pointerLockFlag) {
-						mouseUngrabTimer = performance.now() | 0;
-					}
-				}
-				pointerLockFlag = grab;
-			}, 60);
-			pointerLockWaiting = false;
-		}));
-		document.addEventListener("pointerlockerror", /** @type {function(Event)} */ (currentEventListeners.pointerlockerr = function(evt) {
-			pointerLockWaiting = false;
-		}));
-	}else {
-		eagError("Pointer lock is not supported on this browser");
-	}
+	pointerLockSupported = false;
 
 	fullscreenSupported = (typeof document.exitFullscreen === "function");
 
@@ -445,6 +282,43 @@ async function initPlatformInput(inputImports) {
 	}else {
 		eagError("Fullscreen is not supported on this browser");
 	}
+
+	/** @type {function()|null} */
+	var cleanupMobileControls = initMobileControls(parentElement, canvasElement, {
+		"lookDelta": function(dx, dy) {
+			pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_MOUSE, {
+				"eventType": EVENT_MOUSE_MOVE,
+				"posX": 0,
+				"posY": 0,
+				"movementX": dx,
+				"movementY": dy
+			});
+		},
+		"mouseButton": function(button, down) {
+			pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_MOUSE, {
+				"eventType": down ? EVENT_MOUSE_DOWN : EVENT_MOUSE_UP,
+				"posX": 0,
+				"posY": 0,
+				"button": button
+			});
+		},
+		"setKey": function(code, keyName, legacyCode, down) {
+			pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_KEYBOARD, {
+				"eventType": down ? EVENT_KEY_DOWN : EVENT_KEY_UP,
+				"keyCode": code,
+				"keyName": keyName,
+				"legacyCode": legacyCode,
+				"location": 0,
+				"mods": 0
+			});
+		},
+		"supportsFullscreen": function() {
+			return fullscreenSupported;
+		},
+		"toggleFullscreen": function() {
+			toggleFullscreenImpl();
+		}
+	});
 
 	if(typeof window.visualViewport !== "undefined") {
 		if(rootElement.tagName.toLowerCase() === "body") {
@@ -742,7 +616,7 @@ async function initPlatformInput(inputImports) {
 				lockKeys = true;
 			}
 			try {
-				canvasElement.requestFullscreen();
+				parentElement.requestFullscreen();
 			}catch(ex) {
 			}
 		}
@@ -1154,6 +1028,10 @@ async function initPlatformInput(inputImports) {
 			if(currentEventListeners.fullscreenChange) {
 				fullscreenQuery.removeEventListener("change", /** @type {function(Event)} */ (currentEventListeners.fullscreenChange));
 				currentEventListeners.fullscreenChange = null;
+			}
+			if(cleanupMobileControls) {
+				cleanupMobileControls();
+				cleanupMobileControls = null;
 			}
 		}catch(ex) {
 			eagError("Failed to remove event listeners! {}", ex);

@@ -50,6 +50,7 @@ import net.lax1dude.eaglercraft.internal.teavm.ClientMain;
 import net.lax1dude.eaglercraft.internal.teavm.EarlyLoadScreen;
 import net.lax1dude.eaglercraft.internal.teavm.InputEvent;
 import net.lax1dude.eaglercraft.internal.teavm.LegacyKeycodeTranslator;
+import net.lax1dude.eaglercraft.internal.teavm.MobileControlsOverlay;
 import net.lax1dude.eaglercraft.internal.teavm.TeaVMClientConfigAdapter;
 import net.lax1dude.eaglercraft.internal.teavm.TeaVMUtils;
 import net.lax1dude.eaglercraft.internal.teavm.VisualViewport;
@@ -76,6 +77,7 @@ public class PlatformInput {
 	private static EventListener<?> pointerlockerr = null;
 	private static EventListener<?> fullscreen = null;
 	private static EventListener<?> visibilitychange = null;
+	private static MobileControlsOverlay.VoidCallback mobileControlsCleanup = null;
 
 	private static Map<String, LegacyKeycodeTranslator.LegacyKeycode> keyCodeTranslatorMap = null;
 
@@ -255,70 +257,6 @@ public class PlatformInput {
 				evt.stopPropagation();
 			}
 		});
-		canvas.addEventListener("mousedown", mousedown = new EventListener<MouseEvent>() {
-			@Override
-			public void handleEvent(MouseEvent evt) {
-				evt.preventDefault();
-				evt.stopPropagation();
-				handleWindowFocus();
-				if (tryGrabCursorHook())
-					return;
-				int b = evt.getButton();
-				b = b == 1 ? 2 : (b == 2 ? 1 : b);
-				if (b >= 0 && b < buttonStates.length)
-					buttonStates[b] = true;
-				int eventX = (int) (getOffsetX(evt, 0) * windowDPI);
-				int eventY = windowHeight - (int) (getOffsetY(evt, 0) * windowDPI) - 1;
-				synchronized (mouseEvents) {
-					mouseEvents.add(new VMouseEvent(eventX, eventY, b, 0.0f, EVENT_MOUSE_DOWN));
-					if (mouseEvents.size() > 64) {
-						mouseEvents.remove(0);
-					}
-				}
-			}
-		});
-		canvas.addEventListener("mouseup", mouseup = new EventListener<MouseEvent>() {
-			@Override
-			public void handleEvent(MouseEvent evt) {
-				evt.preventDefault();
-				evt.stopPropagation();
-				int b = evt.getButton();
-				b = b == 1 ? 2 : (b == 2 ? 1 : b);
-				if (b >= 0 && b < buttonStates.length)
-					buttonStates[b] = false;
-				int eventX = (int) (getOffsetX(evt, 0) * windowDPI);
-				int eventY = windowHeight - (int) (getOffsetY(evt, 0) * windowDPI) - 1;
-				synchronized (mouseEvents) {
-					mouseEvents.add(new VMouseEvent(eventX, eventY, b, 0.0f, EVENT_MOUSE_UP));
-					if (mouseEvents.size() > 64) {
-						mouseEvents.remove(0);
-					}
-				}
-			}
-		});
-		canvas.addEventListener("mousemove", mousemove = new EventListener<MouseEvent>() {
-			@Override
-			public void handleEvent(MouseEvent evt) {
-				evt.preventDefault();
-				evt.stopPropagation();
-				mouseX = (int) (getOffsetX(evt, 0) * windowDPI);
-				mouseY = windowHeight - (int) (getOffsetY(evt, 0) * windowDPI) - 1;
-				if (pointerLockFlag) {
-					mouseDX += evt.getMovementX();
-					mouseDY += -evt.getMovementY();
-				}
-				if (hasShownPressAnyKey) {
-					int eventX = (int) (getOffsetX(evt, 0) * windowDPI);
-					int eventY = windowHeight - (int) (getOffsetY(evt, 0) * windowDPI) - 1;
-					synchronized (mouseEvents) {
-						mouseEvents.add(new VMouseEvent(eventX, eventY, -1, 0.0f, EVENT_MOUSE_MOVE));
-						if (mouseEvents.size() > 64) {
-							mouseEvents.remove(0);
-						}
-					}
-				}
-			}
-		});
 		canvas.addEventListener("mouseenter", mouseenter = new EventListener<MouseEvent>() {
 			@Override
 			public void handleEvent(MouseEvent evt) {
@@ -329,126 +267,6 @@ public class PlatformInput {
 			@Override
 			public void handleEvent(MouseEvent evt) {
 				isMouseOverWindow = false;
-			}
-		});
-		win.addEventListener("keydown", keydown = new EventListener<KeyboardEvent>() {
-			@Override
-			public void handleEvent(KeyboardEvent evt) {
-				if (!ClientMain.integratedServerCrashPanelShowing) {
-					evt.preventDefault();
-					evt.stopPropagation();
-				}
-				if (!enableRepeatEvents && evt.isRepeat())
-					return;
-				LegacyKeycodeTranslator.LegacyKeycode keyCode = null;
-				if (keyCodeTranslatorMap != null && hasCodeVar(evt)) {
-					keyCode = keyCodeTranslatorMap.get(evt.getCode());
-				}
-				int w;
-				int loc;
-				if (keyCode != null) {
-					w = keyCode.keyCode;
-					loc = keyCode.location;
-				} else {
-					w = getWhich(evt);
-					loc = getLocationSafe(evt);
-				}
-				if (w == 122 && !evt.isRepeat()) { // F11
-					toggleFullscreen();
-				}
-				int ww = processFunctionKeys(w);
-				int eag = KeyboardConstants.getEaglerKeyFromBrowser(ww, ww == w ? loc : 0);
-				if (eag != 0) {
-					keyStates[eag] = true;
-				}
-				String s = getCharOrNull(evt);
-				int l = s.length();
-				char c;
-				if (l == 1) {
-					c = s.charAt(0);
-				} else if (l == 0) {
-					c = keyToAsciiLegacy(w, evt.isShiftKey());
-				} else if (s.equals("Unidentified")) {
-					return;
-				} else {
-					c = '\0';
-				}
-				synchronized (keyEvents) {
-					keyEvents.add(new VKeyEvent(ww, loc, eag, c, EVENT_KEY_DOWN));
-					if (keyEvents.size() > 64) {
-						keyEvents.remove(0);
-					}
-				}
-				JSObject obj = evt.getTimeStamp();
-			}
-		});
-		win.addEventListener("keyup", keyup = new EventListener<KeyboardEvent>() {
-			@Override
-			public void handleEvent(KeyboardEvent evt) {
-				if (!ClientMain.integratedServerCrashPanelShowing) {
-					evt.preventDefault();
-					evt.stopPropagation();
-				}
-				LegacyKeycodeTranslator.LegacyKeycode keyCode = null;
-				if (keyCodeTranslatorMap != null && hasCodeVar(evt)) {
-					keyCode = keyCodeTranslatorMap.get(evt.getCode());
-				}
-				int w;
-				int loc;
-				if (keyCode != null) {
-					w = keyCode.keyCode;
-					loc = keyCode.location;
-				} else {
-					w = getWhich(evt);
-					loc = getLocationSafe(evt);
-				}
-				int ww = processFunctionKeys(w);
-				int eag = KeyboardConstants.getEaglerKeyFromBrowser(ww, ww == w ? loc : 0);
-				if (eag != 0) {
-					keyStates[eag] = false;
-					if (eag == functionKeyModifier) {
-						for (int key = KeyboardConstants.KEY_F1; key <= KeyboardConstants.KEY_F10; ++key) {
-							keyStates[key] = false;
-						}
-					}
-				}
-				String s = getCharOrNull(evt);
-				int l = s.length();
-				char c;
-				if (l == 1) {
-					c = s.charAt(0);
-				} else if (l == 0) {
-					c = keyToAsciiLegacy(w, evt.isShiftKey());
-				} else if (s.equals("Unidentified")) {
-					return;
-				} else {
-					c = '\0';
-				}
-				synchronized (keyEvents) {
-					keyEvents.add(new VKeyEvent(ww, loc, eag, c, EVENT_KEY_UP));
-					if (keyEvents.size() > 64) {
-						keyEvents.remove(0);
-					}
-				}
-			}
-		});
-		canvas.addEventListener("wheel", wheel = new EventListener<WheelEvent>() {
-			@Override
-			public void handleEvent(WheelEvent evt) {
-				evt.preventDefault();
-				evt.stopPropagation();
-				double delta = -evt.getDeltaY();
-				mouseDWheel += delta;
-				if (hasShownPressAnyKey) {
-					int eventX = (int) (getOffsetX(evt, 0) * windowDPI);
-					int eventY = windowHeight - (int) (getOffsetY(evt, 0) * windowDPI) - 1;
-					synchronized (mouseEvents) {
-						mouseEvents.add(new VMouseEvent(eventX, eventY, -1, (float) delta, EVENT_MOUSE_WHEEL));
-						if (mouseEvents.size() > 64) {
-							mouseEvents.remove(0);
-						}
-					}
-				}
 			}
 		});
 		win.addEventListener("blur", blur = new EventListener<Event>() {
@@ -475,60 +293,8 @@ public class PlatformInput {
 			}
 		});
 
-		try {
-			pointerLockSupported = getSupportedPointerLock(win.getDocument());
-		} catch (Throwable t) {
-			pointerLockSupported = POINTER_LOCK_NONE;
-		}
-		if (pointerLockSupported != POINTER_LOCK_NONE) {
-			win.getDocument().addEventListener(
-					pointerLockSupported == POINTER_LOCK_MOZ ? "mozpointerlockchange" : "pointerlockchange",
-					pointerlock = new EventListener<Event>() {
-						@Override
-						public void handleEvent(Event evt) {
-							Window.setTimeout(new TimerHandler() {
-								@Override
-								public void onTimer() {
-									boolean grab = isPointerLockedImpl();
-									if (!grab) {
-										if (pointerLockFlag) {
-											mouseUngrabTimer = PlatformRuntime.steadyTimeMillis();
-										}
-									}
-									pointerLockFlag = grab;
-								}
-							}, 60);
-							mouseDX = 0.0D;
-							mouseDY = 0.0D;
-							pointerLockWaiting = false;
-						}
-					});
-			win.getDocument().addEventListener(
-					pointerLockSupported == POINTER_LOCK_MOZ ? "mozpointerlockerror" : "pointerlockerror",
-					pointerlockerr = new EventListener<Event>() {
-						@Override
-						public void handleEvent(Event evt) {
-							pointerLockWaiting = false;
-						}
-					});
-			if (pointerLockSupported == POINTER_LOCK_MOZ) {
-				PlatformRuntime.logger.info("Using moz- vendor prefix for pointer lock");
-			}
-		} else {
-			PlatformRuntime.logger.error("Pointer lock is not supported on this browser");
-		}
-
-		if (pointerLockSupported != POINTER_LOCK_NONE) {
-			String ua = PlatformRuntime.getUserAgentString();
-			if (ua != null) {
-				ua = ua.toLowerCase();
-				isLikelyMobileBrowser = ua.contains("mobi") || ua.contains("tablet");
-			} else {
-				isLikelyMobileBrowser = false;
-			}
-		} else {
-			isLikelyMobileBrowser = true;
-		}
+		pointerLockSupported = POINTER_LOCK_NONE;
+		isLikelyMobileBrowser = true;
 
 		try {
 			fullscreenSupported = getSupportedFullScreen(win.getDocument());
@@ -557,6 +323,10 @@ public class PlatformInput {
 			PlatformRuntime.logger.error("Fullscreen is not supported on this browser");
 		}
 
+		mobileControlsCleanup = MobileControlsOverlay.init(parent, canvas, fullscreenSupported != FULLSCREEN_NONE,
+				PlatformInput::mobileAddLookDelta, PlatformInput::mobileMouseButton, PlatformInput::mobileSetKey,
+				PlatformInput::toggleFullscreen);
+
 		try {
 			onBeforeCloseRegister(window, () -> PlatformRuntime.beforeUnload());
 		} catch (Throwable t) {
@@ -573,6 +343,40 @@ public class PlatformInput {
 		}
 
 		finish = ((TeaVMClientConfigAdapter) PlatformRuntime.getClientConfigAdapter()).isFinishOnSwapTeaVM();
+	}
+
+	private static void mobileAddLookDelta(double dx, double dy) {
+		handleWindowFocus();
+		mouseDX += dx;
+		mouseDY -= dy;
+	}
+
+	private static void mobileMouseButton(int button, boolean down) {
+		handleWindowFocus();
+		if (button >= 0 && button < buttonStates.length) {
+			buttonStates[button] = down;
+		}
+		synchronized (mouseEvents) {
+			mouseEvents.add(new VMouseEvent(0, 0, button, 0.0f, down ? EVENT_MOUSE_DOWN : EVENT_MOUSE_UP));
+			if (mouseEvents.size() > 64) {
+				mouseEvents.remove(0);
+			}
+		}
+	}
+
+	private static void mobileSetKey(int eagKey, boolean down, boolean fireEvent) {
+		handleWindowFocus();
+		if (eagKey >= 0 && eagKey < keyStates.length) {
+			keyStates[eagKey] = down;
+		}
+		if (fireEvent) {
+			synchronized (keyEvents) {
+				keyEvents.add(new VKeyEvent(0, 0, eagKey, '\0', down ? EVENT_KEY_DOWN : EVENT_KEY_UP));
+				if (keyEvents.size() > 64) {
+					keyEvents.remove(0);
+				}
+			}
+		}
 	}
 
 	private static void handleWindowFocus() {
@@ -1256,13 +1060,13 @@ public class PlatformInput {
 
 	public static int mouseGetDX() {
 		int ret = (int) mouseDX;
-		mouseDX = 0.0D;
+		mouseDX -= ret;
 		return ret;
 	}
 
 	public static int mouseGetDY() {
 		int ret = (int) mouseDY;
-		mouseDY = 0.0D;
+		mouseDY -= ret;
 		return ret;
 	}
 
@@ -1352,6 +1156,10 @@ public class PlatformInput {
 			TeaVMUtils.removeEventListener(fullscreenQuery, "change", fullscreen);
 			fullscreen = null;
 		}
+		if (mobileControlsCleanup != null) {
+			mobileControlsCleanup.call();
+			mobileControlsCleanup = null;
+		}
 		if (mouseUngrabTimeout != -1) {
 			Window.clearTimeout(mouseUngrabTimeout);
 			mouseUngrabTimeout = -1;
@@ -1364,22 +1172,14 @@ public class PlatformInput {
 	}
 
 	public static void pressAnyKeyScreen() {
-		IClientConfigAdapter cfgAdapter = PlatformRuntime.getClientConfigAdapter();
-		if (isLikelyMobileBrowser) {
+		if (!hasBeenActiveTeaVM(false)) {
 			EarlyLoadScreen.paintEnable(PlatformOpenGL.checkVAOCapable());
 			try {
 				isOnMobilePressAnyKey = true;
 				setupAnyKeyScreenMobile();
+				pressAnyKeyScreenMobile();
 			} finally {
 				isOnMobilePressAnyKey = false;
-			}
-		} else {
-			if (mouseEvents.isEmpty() && keyEvents.isEmpty() && !hasBeenActiveTeaVM(false)) {
-				EarlyLoadScreen.paintEnable(PlatformOpenGL.checkVAOCapable());
-
-				while (mouseEvents.isEmpty() && keyEvents.isEmpty()) {
-					PlatformRuntime.sleep(100);
-				}
 			}
 		}
 		hasShownPressAnyKey = true;
@@ -1392,21 +1192,23 @@ public class PlatformInput {
 		mobilePressAnyKeyScreen = win.getDocument().createElement("div");
 		mobilePressAnyKeyScreen.getClassList().add("_eaglercraftX_mobile_press_any_key");
 		mobilePressAnyKeyScreen.setAttribute("style",
-				"position:absolute;background-color:white;font-family:sans-serif;top:10%;left:10%;right:10%;bottom:10%;border:5px double black;padding:calc(5px + 7vh) 15px;text-align:center;font-size:20px;user-select:none;z-index:10;");
+				"position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(12,14,18,0.88);color:#fff;font-family:monospace,sans-serif;text-align:center;user-select:none;-webkit-user-select:none;touch-action:none;z-index:30;");
 		mobilePressAnyKeyScreen.setInnerHTML(
-				"<h3 style=\"margin-block-start:0px;margin-block-end:0px;-webkit-margin-before:0px;-webkit-margin-after:0px;margin:20px 5px;\">Mobile Browser Detected</h3>"
-						+ "<p style=\"margin-block-start:0px;margin-block-end:0px;-webkit-margin-before:0px;-webkit-margin-after:0px;margin:20px 5px;\">You must manually select an option below to continue</p>"
-						+ "<p style=\"margin-block-start:0px;margin-block-end:0px;-webkit-margin-before:0px;-webkit-margin-after:0px;margin:20px 2px;\"><button style=\"font: 24px sans-serif;font-weight:bold;\" class=\"_eaglercraftX_mobile_launch_client\">Launch EaglercraftX</button></p>"
-						+ "<p style=\"margin-block-start:0px;margin-block-end:0px;-webkit-margin-before:0px;-webkit-margin-after:0px;margin:25px 5px;\">(Tablets and phones with large screens work best)</p>");
-		mobilePressAnyKeyScreen.querySelector("._eaglercraftX_mobile_launch_client").addEventListener("click",
-				new EventListener<Event>() {
-					@Override
-					public void handleEvent(Event evt) {
-						if (isOnMobilePressAnyKey && mobilePressAnyKey != null) {
-							mobilePressAnyKey.call();
-						}
-					}
-				});
+				"<h2 style=\"margin:0 0 12px 0;font-size:28px;letter-spacing:1px;\">rd-132211</h2>"
+						+ "<p style=\"margin:0 0 24px 0;font-size:15px;opacity:0.85;max-width:320px;\">Touch Controls: Drag screen to look, D-Pad to move, Jump / Break / Place on right</p>"
+						+ "<button style=\"padding:14px 32px;font:bold 22px monospace,sans-serif;color:#fff;background:#2f8f46;border:2px solid #8ef0a4;border-radius:12px;cursor:pointer;\" class=\"_eaglercraftX_mobile_launch_client\">Tap to Play</button>");
+		EventListener<Event> launchListener = new EventListener<Event>() {
+			@Override
+			public void handleEvent(Event evt) {
+				evt.preventDefault();
+				if (isOnMobilePressAnyKey && mobilePressAnyKey != null) {
+					mobilePressAnyKey.call();
+				}
+			}
+		};
+		HTMLElement launchBtn = mobilePressAnyKeyScreen.querySelector("._eaglercraftX_mobile_launch_client");
+		launchBtn.addEventListener("click", launchListener);
+		launchBtn.addEventListener("touchend", launchListener);
 		parent.appendChild(mobilePressAnyKeyScreen);
 	}
 
@@ -1425,7 +1227,7 @@ public class PlatformInput {
 				complete.complete(false);
 			}
 		};
-		PlatformRuntime.logger.info("Waiting for user to select option on mobile press any key screen");
+		PlatformRuntime.logger.info("Waiting for user to tap play on mobile screen");
 	}
 
 	public static void clearEventBuffers() {
@@ -1457,7 +1259,7 @@ public class PlatformInput {
 				lockKeys();
 				lockKeys = true;
 			}
-			callRequestFullscreen(canvas);
+			callRequestFullscreen(parent);
 		}
 	}
 
