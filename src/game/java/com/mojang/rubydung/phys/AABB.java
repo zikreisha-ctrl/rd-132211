@@ -18,6 +18,44 @@ public class AABB {
 		this.z1 = z1;
 	}
 
+	public void set(float x0, float y0, float z0, float x1, float y1, float z1) {
+		this.x0 = x0;
+		this.y0 = y0;
+		this.z0 = z0;
+		this.x1 = x1;
+		this.y1 = y1;
+		this.z1 = z1;
+	}
+
+	public AABB expandInto(AABB out, float xa, float ya, float za) {
+		float _x0 = this.x0;
+		float _y0 = this.y0;
+		float _z0 = this.z0;
+		float _x1 = this.x1;
+		float _y1 = this.y1;
+		float _z1 = this.z1;
+		if(xa < 0.0F) {
+			_x0 += xa;
+		}
+		if(xa > 0.0F) {
+			_x1 += xa;
+		}
+		if(ya < 0.0F) {
+			_y0 += ya;
+		}
+		if(ya > 0.0F) {
+			_y1 += ya;
+		}
+		if(za < 0.0F) {
+			_z0 += za;
+		}
+		if(za > 0.0F) {
+			_z1 += za;
+		}
+		out.set(_x0, _y0, _z0, _x1, _y1, _z1);
+		return out;
+	}
+
 	public AABB expand(float xa, float ya, float za) {
 		float _x0 = this.x0;
 		float _y0 = this.y0;

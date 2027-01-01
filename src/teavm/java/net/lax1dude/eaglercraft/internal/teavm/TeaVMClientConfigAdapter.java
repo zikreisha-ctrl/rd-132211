@@ -48,7 +48,7 @@ public class TeaVMClientConfigAdapter implements IClientConfigAdapter {
 	private boolean enableEPKVersionCheck = true;
 	
 	private boolean keepAliveHack = true;
-	private boolean finishOnSwap = true;
+	private boolean finishOnSwap = false;
 
 	public void loadNative(JSObject jsObject) {
 		JSEaglercraftXOptsRoot eaglercraftXOpts = (JSEaglercraftXOptsRoot)jsObject;
@@ -71,7 +71,7 @@ public class TeaVMClientConfigAdapter implements IClientConfigAdapter {
 		ramdiskMode = eaglercraftXOpts.getRamdiskMode(false);
 		enableEPKVersionCheck = eaglercraftXOpts.getEnableEPKVersionCheck(true);
 		keepAliveHack = eaglercraftXOpts.getKeepAliveHack(true);
-		finishOnSwap = eaglercraftXOpts.getFinishOnSwap(true);
+		finishOnSwap = eaglercraftXOpts.getFinishOnSwap(false);
 		JSEaglercraftXOptsHooks hooksObj = eaglercraftXOpts.getHooks();
 		if(hooksObj != null) {
 			hooks.loadHooks(hooksObj);

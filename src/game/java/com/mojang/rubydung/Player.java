@@ -19,6 +19,7 @@ public class Player {
 	public float yRot;
 	public float xRot;
 	public AABB bb;
+	private final AABB moveBox = new AABB(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
 	public boolean onGround = false;
 
 	public Player(Level level) {
@@ -98,7 +99,7 @@ public class Player {
 		float xaOrg = xa;
 		float yaOrg = ya;
 		float zaOrg = za;
-		ArrayList aABBs = this.level.getCubes(this.bb.expand(xa, ya, za));
+		ArrayList aABBs = this.level.getCubes(this.bb.expandInto(this.moveBox, xa, ya, za));
 
 		int i;
 		for(i = 0; i < aABBs.size(); ++i) {

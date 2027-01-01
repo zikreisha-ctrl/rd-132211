@@ -151,6 +151,7 @@ async function initPlatformInput(inputImports) {
 	function reportWindowSize() {
 		var newWindowDPI = window.devicePixelRatio;
 		if(newWindowDPI < 0.01) newWindowDPI = 1.0;
+		if(newWindowDPI > 1.0) newWindowDPI = 1.0;
 		updateTouchOffset();
 		const w = parentElement.clientWidth;
 		const h = parentElement.clientHeight;

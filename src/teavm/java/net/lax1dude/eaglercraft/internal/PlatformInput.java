@@ -492,7 +492,7 @@ public class PlatformInput {
 	static native boolean getVisibilityState(JSObject doc);
 
 	@JSBody(params = {
-			"win" }, script = "return (typeof win.devicePixelRatio === \"number\") ? win.devicePixelRatio : 1.0;")
+			"win" }, script = "return (typeof win.devicePixelRatio === \"number\") ? Math.min(win.devicePixelRatio, 1.0) : 1.0;")
 	static native double getDevicePixelRatio(Window win);
 
 	public static void update() {

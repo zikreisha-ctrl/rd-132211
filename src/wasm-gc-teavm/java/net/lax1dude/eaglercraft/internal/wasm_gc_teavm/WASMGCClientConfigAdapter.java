@@ -47,7 +47,7 @@ public class WASMGCClientConfigAdapter implements IClientConfigAdapter {
 	private boolean singleThreadMode = false;
 	private boolean enforceVSync = true;
 	private boolean keepAliveHack = true;
-	private boolean finishOnSwap = true;
+	private boolean finishOnSwap = false;
 
 	public void loadNative(JSObject jsObject) {
 		JSEaglercraftXOptsRoot eaglercraftXOpts = (JSEaglercraftXOptsRoot)jsObject;
@@ -71,7 +71,7 @@ public class WASMGCClientConfigAdapter implements IClientConfigAdapter {
 		singleThreadMode = eaglercraftXOpts.getSingleThreadMode(false);
 		enforceVSync = eaglercraftXOpts.getEnforceVSync(true);
 		keepAliveHack = eaglercraftXOpts.getKeepAliveHack(true);
-		finishOnSwap = eaglercraftXOpts.getFinishOnSwap(true);
+		finishOnSwap = eaglercraftXOpts.getFinishOnSwap(false);
 		JSEaglercraftXOptsHooks hooksObj = eaglercraftXOpts.getHooks();
 		if(hooksObj != null) {
 			hooks.loadHooks(hooksObj);

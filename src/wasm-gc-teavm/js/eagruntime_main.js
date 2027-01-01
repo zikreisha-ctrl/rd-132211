@@ -188,7 +188,7 @@ async function initializeContext() {
 	
 	await promiseTimeout(10);
 	
-	const d = window.devicePixelRatio;
+	const d = Math.min(window.devicePixelRatio || 1.0, 1.0);
 	const iw = parentElement.clientWidth;
 	const ih = parentElement.clientHeight;
 	const sw = (d * iw) | 0;

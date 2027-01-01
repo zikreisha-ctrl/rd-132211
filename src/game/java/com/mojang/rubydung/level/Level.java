@@ -15,6 +15,9 @@ public class Level {
 	private byte[] blocks;
 	private int[] lightDepths;
 	private ArrayList<LevelListener> levelListeners = new ArrayList();
+	private final ArrayList<AABB> cachedCubes = new ArrayList<>();
+	private final ArrayList<AABB> aabbPool = new ArrayList<>();
+	private boolean dirty = false;
 
 	public Level(int w, int h, int d) {
 		this.width = w;
@@ -36,6 +39,10 @@ public class Level {
 		this.load();
 	}
 
+	public boolean isDirty() {
+		return this.dirty;
+	}
+
 	public void load() {
 		try {
 			VFile2 file = new VFile2("level.dat");
@@ -51,6 +58,7 @@ public class Level {
 			}
 
 			e.close();
+			this.dirty = false;
 		} catch (Exception var3) {
 			var3.printStackTrace();
 		}
@@ -63,6 +71,7 @@ public class Level {
 			DataOutputStream e = new DataOutputStream(new GZIPOutputStream(file.getOutputStream()));
 			e.write(this.blocks);
 			e.close();
+			this.dirty = false;
 		} catch (Exception var2) {
 			var2.printStackTrace();
 		}
@@ -76,18 +85,16 @@ public class Level {
 				file.delete();
 			}
 			java.util.Arrays.fill(this.blocks, (byte)0);
-			for(int x = 0; x < this.width; ++x) {
-				for(int y = 0; y < this.depth; ++y) {
-					for(int z = 0; z < this.height; ++z) {
-						int i = (y * this.height + z) * this.width + x;
-						this.blocks[i] = (byte)(y <= this.depth * 2 / 3 ? 1 : 0);
-					}
-				}
+			int surfaceY = this.depth * 2 / 3;
+			for(int y = 0; y <= surfaceY; ++y) {
+				int yOff = y * this.height * this.width;
+				java.util.Arrays.fill(this.blocks, yOff, yOff + this.height * this.width, (byte)1);
 			}
 			this.calcLightDepths(0, 0, this.width, this.height);
 			for (int i = 0; i < this.levelListeners.size(); ++i) {
 				((LevelListener)this.levelListeners.get(i)).allChanged();
 			}
+			this.dirty = false;
 		} catch (Exception var2) {
 			var2.printStackTrace();
 		}
@@ -146,7 +153,7 @@ public class Level {
 
 
 	public ArrayList<AABB> getCubes(AABB aABB) {
-		ArrayList aABBs = new ArrayList();
+		this.cachedCubes.clear();
 		int x0 = (int)aABB.x0;
 		int x1 = (int)(aABB.x1 + 1.0F);
 		int y0 = (int)aABB.y0;
@@ -177,17 +184,27 @@ public class Level {
 			z1 = this.height;
 		}
 
+		int poolIdx = 0;
 		for(int x = x0; x < x1; ++x) {
 			for(int y = y0; y < y1; ++y) {
 				for(int z = z0; z < z1; ++z) {
 					if(this.isSolidTile(x, y, z)) {
-						aABBs.add(new AABB((float)x, (float)y, (float)z, (float)(x + 1), (float)(y + 1), (float)(z + 1)));
+						AABB box;
+						if(poolIdx < this.aabbPool.size()) {
+							box = this.aabbPool.get(poolIdx);
+							box.set((float)x, (float)y, (float)z, (float)(x + 1), (float)(y + 1), (float)(z + 1));
+						} else {
+							box = new AABB((float)x, (float)y, (float)z, (float)(x + 1), (float)(y + 1), (float)(z + 1));
+							this.aabbPool.add(box);
+						}
+						++poolIdx;
+						this.cachedCubes.add(box);
 					}
 				}
 			}
 		}
 
-		return aABBs;
+		return this.cachedCubes;
 	}
 
 	public float getBrightness(int x, int y, int z) {
@@ -198,7 +215,13 @@ public class Level {
 
 	public void setTile(int x, int y, int z, int type) {
 		if(x >= 0 && y >= 0 && z >= 0 && x < this.width && y < this.depth && z < this.height) {
-			this.blocks[(y * this.height + z) * this.width + x] = (byte)type;
+			int idx = (y * this.height + z) * this.width + x;
+			byte newVal = (byte)type;
+			if(this.blocks[idx] == newVal) {
+				return;
+			}
+			this.blocks[idx] = newVal;
+			this.dirty = true;
 			this.calcLightDepths(x, z, 1, 1);
 
 			for(int i = 0; i < this.levelListeners.size(); ++i) {

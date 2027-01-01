@@ -30,9 +30,8 @@ public class RubyDung implements Runnable {
 	private Level level;
 	private LevelRenderer levelRenderer;
 	private Player player;
-	private IntBuffer viewportBuffer = GLAllocation.createIntBuffer(16);
-	private IntBuffer selectBuffer = GLAllocation.createIntBuffer(2000);
 	private HitResult hitResult = null;
+	private final HitResult reusableHit = new HitResult(0, 0, 0, 0, 0);
 
 	public void init() throws LWJGLException, IOException {
 		int col = 920330;
@@ -51,6 +50,10 @@ public class RubyDung implements Runnable {
 		GL11.glClearDepth(1.0D);
 		GL11.glEnable(GL11.GL_DEPTH_TEST);
 		GL11.glDepthFunc(GL11.GL_LEQUAL);
+		GL11.glEnable(GL11.GL_CULL_FACE);
+		GL11.glFogi(GL11.GL_FOG_MODE, GL11.GL_EXP);
+		GL11.glFogf(GL11.GL_FOG_DENSITY, 0.2F);
+		GL11.glFog(GL11.GL_FOG_COLOR, this.fogColor);
 		setupProjection(this.width, this.height);
 		this.level = new Level(256, 256, 64);
 		this.levelRenderer = new LevelRenderer(this.level);
@@ -65,7 +68,9 @@ public class RubyDung implements Runnable {
     }
 
 	public void destroy() {
-		this.level.save();
+		if(this.level != null && this.level.isDirty()) {
+			this.level.save();
+		}
 		EagRuntime.destroy();
 	}
 
@@ -92,7 +97,6 @@ public class RubyDung implements Runnable {
 				++frames;
 
 				while(System.currentTimeMillis() >= lastTime + 1000L) {
-					System.out.println(frames + " fps, " + Chunk.updates);
 					Chunk.updates = 0;
 					lastTime += 1000L;
 					frames = 0;
@@ -106,15 +110,16 @@ public class RubyDung implements Runnable {
 
 	}
 	
-	private int saveCountdown = 600;
+	private static final int AUTOSAVE_INTERVAL_TICKS = 3600;
+	private int saveCountdown = AUTOSAVE_INTERVAL_TICKS;
 
 	private void levelSave() {
-	    if (level == null) return;
+	    if (level == null || !level.isDirty()) return;
 
 	    saveCountdown--;
 	    if (saveCountdown <= 0) {
 	        level.save();
-	        saveCountdown = 600;
+	        saveCountdown = AUTOSAVE_INTERVAL_TICKS;
 	    }
 	}
 
@@ -153,61 +158,74 @@ public class RubyDung implements Runnable {
 	    double py = player.y;
 	    double pz = player.z;
 
-	    float yaw = (float) Math.toRadians(player.yRot);
-	    float pitch = (float) Math.toRadians(player.xRot);
+	    double yaw = Math.toRadians(player.yRot);
+	    double pitch = Math.toRadians(player.xRot);
+	    double cosPitch = Math.cos(pitch);
 
-	    double dx = Math.sin(yaw) * Math.cos(pitch);
+	    double dx = Math.sin(yaw) * cosPitch;
 	    double dy = -Math.sin(pitch);
-	    double dz = -Math.cos(yaw) * Math.cos(pitch);
+	    double dz = -Math.cos(yaw) * cosPitch;
 
-	    double reach = 3.0;
-	    double step = 0.05;
+	    double maxDist = 4.0;
+	    int vx = (int) Math.floor(px);
+	    int vy = (int) Math.floor(py);
+	    int vz = (int) Math.floor(pz);
 
-	    HitResult closestHit = null;
+	    int stepX = dx > 0.0 ? 1 : (dx < 0.0 ? -1 : 0);
+	    int stepY = dy > 0.0 ? 1 : (dy < 0.0 ? -1 : 0);
+	    int stepZ = dz > 0.0 ? 1 : (dz < 0.0 ? -1 : 0);
 
-	    double closestT = reach + 1;
+	    double tDeltaX = stepX != 0 ? Math.abs(1.0 / dx) : Double.POSITIVE_INFINITY;
+	    double tDeltaY = stepY != 0 ? Math.abs(1.0 / dy) : Double.POSITIVE_INFINITY;
+	    double tDeltaZ = stepZ != 0 ? Math.abs(1.0 / dz) : Double.POSITIVE_INFINITY;
 
-	    for (int x = (int) Math.floor(px - reach); x <= (int) Math.floor(px + reach); x++) {
-	        for (int y = (int) Math.floor(py - (reach + 1)); y <= (int) Math.floor(py + (reach + 1)); y++) {
-	            for (int z = (int) Math.floor(pz - reach); z <= (int) Math.floor(pz + reach); z++) {
-	                int block = level.getTile(x, y, z);
-	                if (block != 0) {
+	    double tMaxX = stepX > 0 ? (vx + 1.0 - px) * tDeltaX : (stepX < 0 ? (px - vx) * tDeltaX : Double.POSITIVE_INFINITY);
+	    double tMaxY = stepY > 0 ? (vy + 1.0 - py) * tDeltaY : (stepY < 0 ? (py - vy) * tDeltaY : Double.POSITIVE_INFINITY);
+	    double tMaxZ = stepZ > 0 ? (vz + 1.0 - pz) * tDeltaZ : (stepZ < 0 ? (pz - vz) * tDeltaZ : Double.POSITIVE_INFINITY);
 
-	                    double txmin = (x - px) / dx;
-	                    double txmax = (x + 1 - px) / dx;
-	                    if (txmin > txmax) { double temp = txmin; txmin = txmax; txmax = temp; }
+	    double t = 0.0;
+	    int face = -1;
 
-	                    double tymin = (y - py) / dy;
-	                    double tymax = (y + 1 - py) / dy;
-	                    if (tymin > tymax) { double temp = tymin; tymin = tymax; tymax = temp; }
+	    while (t <= maxDist) {
+	        int block = level.getTile(vx, vy, vz);
+	        if (block != 0 && face != -1) {
+	            reusableHit.x = vx;
+	            reusableHit.y = vy;
+	            reusableHit.z = vz;
+	            reusableHit.o = block;
+	            reusableHit.f = face;
+	            this.hitResult = reusableHit;
+	            return;
+	        }
 
-	                    double tzmin = (z - pz) / dz;
-	                    double tzmax = (z + 1 - pz) / dz;
-	                    if (tzmin > tzmax) { double temp = tzmin; tzmin = tzmax; tzmax = temp; }
-
-	                    double tEnter = Math.max(Math.max(txmin, tymin), tzmin);
-	                    double tExit = Math.min(Math.min(txmax, tymax), tzmax);
-
-	                    if (tEnter <= tExit && tEnter < closestT && tEnter >= 0 && tEnter <= reach + 1) {
-	                        closestT = tEnter;
-
-	                        int face;
-	                        if (tEnter == txmin) {
-	                            face = dx > 0 ? 4 : 5;
-	                        } else if (tEnter == tymin) {
-	                            face = dy > 0 ? 0 : 1;
-	                        } else {
-	                            face = dz > 0 ? 2 : 3;
-	                        }
-
-	                        closestHit = new HitResult(x, y, z, block, face);
-	                    }
-	                }
+	        if (tMaxX < tMaxY) {
+	            if (tMaxX < tMaxZ) {
+	                t = tMaxX;
+	                vx += stepX;
+	                tMaxX += tDeltaX;
+	                face = stepX > 0 ? 4 : 5;
+	            } else {
+	                t = tMaxZ;
+	                vz += stepZ;
+	                tMaxZ += tDeltaZ;
+	                face = stepZ > 0 ? 2 : 3;
+	            }
+	        } else {
+	            if (tMaxY < tMaxZ) {
+	                t = tMaxY;
+	                vy += stepY;
+	                tMaxY += tDeltaY;
+	                face = stepY > 0 ? 0 : 1;
+	            } else {
+	                t = tMaxZ;
+	                vz += stepZ;
+	                tMaxZ += tDeltaZ;
+	                face = stepZ > 0 ? 2 : 3;
 	            }
 	        }
 	    }
 
-	    this.hitResult = closestHit;
+	    this.hitResult = null;
 	}
 
 	public void render(float a) {
@@ -259,6 +277,7 @@ public class RubyDung implements Runnable {
 			}
 			if(Keyboard.getEventKey() == Keyboard.KEY_RETURN && Keyboard.getEventKeyState()) {
 				this.level.save();
+				this.saveCountdown = AUTOSAVE_INTERVAL_TICKS;
 			}
 			if(Keyboard.getEventKey() == Keyboard.KEY_BACK && Keyboard.getEventKeyState()) {
 				this.level.reset();
@@ -266,19 +285,9 @@ public class RubyDung implements Runnable {
 			}
 		}
 
-		if (Display.wasResized()) {
-			this.width = Display.getWidth();
-			this.height = Display.getHeight();
-			GL11.glViewport(0, 0, this.width, this.height);
-		}
-
 		GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_COLOR_BUFFER_BIT);
 		this.setupCamera(a);
-		GL11.glEnable(GL11.GL_CULL_FACE);
-		GL11.glEnable(GL11.GL_FOG);
-		GL11.glFogi(GL11.GL_FOG_MODE, GL11.GL_EXP);
-		GL11.glFogf(GL11.GL_FOG_DENSITY, 0.2F);
-		GL11.glFog(GL11.GL_FOG_COLOR, this.fogColor);
+		this.levelRenderer.prepareFrame(this.player);
 		GL11.glDisable(GL11.GL_FOG);
 		this.levelRenderer.render(this.player, 0);
 		GL11.glEnable(GL11.GL_FOG);

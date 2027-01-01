@@ -3,7 +3,7 @@ package com.mojang.rubydung;
 public class Timer {
 	private static final long NS_PER_SECOND = 1000000000L;
 	private static final long MAX_NS_PER_UPDATE = 1000000000L;
-	private static final int MAX_TICKS_PER_UPDATE = 100;
+	private static final int MAX_TICKS_PER_UPDATE = 10;
 	private float ticksPerSecond;
 	private long lastTime;
 	public int ticks;
@@ -29,11 +29,13 @@ public class Timer {
 			passedNs = 1000000000L;
 		}
 
-		this.fps = (float)(1000000000L / passedNs);
+		if(passedNs > 0L) {
+			this.fps = (float)(1000000000L / passedNs);
+		}
 		this.passedTime += (float)passedNs * this.timeScale * this.ticksPerSecond / 1.0E9F;
 		this.ticks = (int)this.passedTime;
-		if(this.ticks > 100) {
-			this.ticks = 100;
+		if(this.ticks > MAX_TICKS_PER_UPDATE) {
+			this.ticks = MAX_TICKS_PER_UPDATE;
 		}
 
 		this.passedTime -= (float)this.ticks;

@@ -43,6 +43,12 @@ public class Tesselator {
 		this.format.reset();
 	}
 
+	public void flushToList(int displayList) {
+		this.worldRenderer.finishDrawing();
+		WorldVertexBufferUploader.uploadDisplayList(displayList, this.worldRenderer);
+		this.format.reset();
+	}
+
 	public void init() {
 		this.init(7);
 	}

@@ -6,8 +6,14 @@ import org.lwjgl.opengl.GL11;
 
 public class LevelRenderer implements LevelListener {
 	private static final int CHUNK_SIZE = 16;
+	private static final int MAX_REBUILDS_PER_FRAME = 6;
+	private static final float LAYER1_MAX_DIST_SQ = 56.0F * 56.0F;
 	private Level level;
 	private Chunk[] chunks;
+	private Chunk[] visibleChunks;
+	private int visibleCount = 0;
+	private final Chunk[] dirtyQueue = new Chunk[MAX_REBUILDS_PER_FRAME];
+	private final float[] dirtyDists = new float[MAX_REBUILDS_PER_FRAME];
 	private int xChunks;
 	private int yChunks;
 	private int zChunks;
@@ -20,6 +26,7 @@ public class LevelRenderer implements LevelListener {
 		this.yChunks = level.depth / 16;
 		this.zChunks = level.height / 16;
 		this.chunks = new Chunk[this.xChunks * this.yChunks * this.zChunks];
+		this.visibleChunks = new Chunk[this.chunks.length];
 
 		for(int x = 0; x < this.xChunks; ++x) {
 			for(int y = 0; y < this.yChunks; ++y) {
@@ -49,16 +56,72 @@ public class LevelRenderer implements LevelListener {
 
 	}
 
-	public void render(Player player, int layer) {
+	public void prepareFrame(Player player) {
 		Chunk.rebuiltThisFrame = 0;
 		Frustum frustum = Frustum.getFrustum();
+		int vis = 0;
+		int dirtyCount = 0;
+		float px = player.x;
+		float py = player.y;
+		float pz = player.z;
 
 		for(int i = 0; i < this.chunks.length; ++i) {
-			if(frustum.cubeInFrustum(this.chunks[i].aabb)) {
-				this.chunks[i].render(layer);
+			Chunk chunk = this.chunks[i];
+			if(frustum.cubeInFrustum(chunk.aabb)) {
+				this.visibleChunks[vis++] = chunk;
+				if(chunk.isDirty()) {
+					float distSq = chunk.distanceToSqr(px, py, pz);
+					if(dirtyCount < MAX_REBUILDS_PER_FRAME) {
+						int pos = dirtyCount++;
+						while(pos > 0 && distSq < this.dirtyDists[pos - 1]) {
+							this.dirtyDists[pos] = this.dirtyDists[pos - 1];
+							this.dirtyQueue[pos] = this.dirtyQueue[pos - 1];
+							--pos;
+						}
+						this.dirtyDists[pos] = distSq;
+						this.dirtyQueue[pos] = chunk;
+					} else if(distSq < this.dirtyDists[MAX_REBUILDS_PER_FRAME - 1]) {
+						int pos = MAX_REBUILDS_PER_FRAME - 1;
+						while(pos > 0 && distSq < this.dirtyDists[pos - 1]) {
+							this.dirtyDists[pos] = this.dirtyDists[pos - 1];
+							this.dirtyQueue[pos] = this.dirtyQueue[pos - 1];
+							--pos;
+						}
+						this.dirtyDists[pos] = distSq;
+						this.dirtyQueue[pos] = chunk;
+					}
+				}
 			}
 		}
 
+		this.visibleCount = vis;
+		for(int i = 0; i < dirtyCount; ++i) {
+			this.dirtyQueue[i].rebuildAll();
+			this.dirtyQueue[i] = null;
+		}
+	}
+
+	public void render(Player player, int layer) {
+		GL11.glEnable(GL11.GL_TEXTURE_2D);
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, Chunk.getTexture());
+		if(layer == 1) {
+			float px = player.x;
+			float py = player.y;
+			float pz = player.z;
+			for(int i = 0; i < this.visibleCount; ++i) {
+				Chunk chunk = this.visibleChunks[i];
+				if(!chunk.isEmpty(1) && chunk.distanceToSqr(px, py, pz) <= LAYER1_MAX_DIST_SQ) {
+					chunk.draw(1);
+				}
+			}
+		} else {
+			for(int i = 0; i < this.visibleCount; ++i) {
+				Chunk chunk = this.visibleChunks[i];
+				if(!chunk.isEmpty(0)) {
+					chunk.draw(0);
+				}
+			}
+		}
 	}
 
 	public void renderHit(HitResult h) {
